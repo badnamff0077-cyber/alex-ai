@@ -67,12 +67,12 @@ footer{text-align:center;color:#778ba9;padding:20px}
 <div class="chat" id="chat">
 <div class="message bot">
 Assalam o Alaikum Ali!
-Main ALEX hoon. Aap mujh se Urdu aur English mein baat kar sakte hain.
+Main ALEX hoon. Ali, aap mujh se Urdu aur English mein baat kar sakte hain.
 </div>
 </div>
 
 <div class="controls">
-<input id="input" placeholder="Yahan apna sawal likhein..."
+<input id="input" placeholder="Ali, yahan apna sawal likhein..."
 onkeydown="if(event.key==='Enter')sendMessage()">
 <button id="sendBtn" onclick="sendMessage()">Send</button>
 </div>
@@ -103,7 +103,7 @@ Available female voice select karein.
 const AI_SERVER =
 "https://alex-ai-server.badnamff0077.workers.dev";
 
-let userName=localStorage.getItem("alex_name")||"Ali";
+const userName="Ali";
 let lastReply="";
 let voices=[];
 
@@ -121,14 +121,14 @@ function addMessage(text,sender){
  chat.scrollTop=chat.scrollHeight;
 }
 
-// VOICE SYSTEM
+// FEMALE VOICE PRIORITY
 function loadVoices(){
  if(!("speechSynthesis" in window)){
   voiceSelect.innerHTML="<option>Voice not supported</option>";
   return;
  }
 
- voices=window.speechSynthesis.getVoices();
+ voices=speechSynthesis.getVoices();
  voiceSelect.innerHTML="";
 
  if(voices.length===0){
@@ -145,12 +145,12 @@ function loadVoices(){
  });
 
  let preferred=voices.findIndex(v=>
-  v.lang.toLowerCase().startsWith("ur")
+  /female|zira|samantha|karen|susan|aria|jenny/i.test(v.name)
  );
 
  if(preferred<0){
   preferred=voices.findIndex(v=>
-   /female|zira|samantha|karen|susan/i.test(v.name)
+   v.lang.toLowerCase().startsWith("ur")
   );
  }
 
@@ -166,6 +166,7 @@ if("speechSynthesis" in window){
  setTimeout(loadVoices,3000);
 }
 
+// SPEAK SYSTEM
 function speak(text){
  if(!("speechSynthesis" in window)){
   statusText.textContent="Voice browser mein supported nahi hai";
@@ -202,7 +203,7 @@ function speak(text){
 }
 
 function testVoice(){
- speak("Assalam o Alaikum! Main ALEX hoon. Aap kaise hain?");
+ speak("Assalam o Alaikum Ali! Main ALEX hoon. Ali, aap kaise hain?");
 }
 
 function stopSpeech(){
@@ -244,18 +245,25 @@ async function sendMessage(){
    throw new Error("AI ka jawab nahi mila.");
   }
 
-  lastReply=data.reply;
+  let reply=data.reply.trim();
+
+  if(!/^Ali\b/i.test(reply)){
+   reply="Ali, "+reply;
+  }
+
+  lastReply=reply;
   addMessage("ALEX: "+lastReply,"bot");
   statusText.textContent="● ALEX is ready";
   speak(lastReply);
 
  }catch(error){
   const errorMessage=
-   "Maaf kijiye! AI server se connection nahi ho saka. Internet check karein aur dobara try karein.";
+   "Maaf kijiye Ali! AI server se connection nahi ho saka. Internet check karein aur dobara try karein.";
 
   addMessage(errorMessage,"bot");
   lastReply=errorMessage;
   statusText.textContent="⚠️ Connection error";
+
  }finally{
   sendBtn.disabled=false;
   input.focus();
@@ -302,7 +310,7 @@ function listen(){
 function clearChat(){
  chat.innerHTML="";
  addMessage(
-  "Assalam o Alaikum "+userName+"! Main ALEX hoon. Dobara baat shuru karein.",
+  "Assalam o Alaikum Ali! Main ALEX hoon. Ali, dobara baat shuru karein.",
   "bot"
  );
  lastReply="";
