@@ -19,7 +19,7 @@ header{
 h1{color:#55aaff;margin:5px;font-size:32px}
 header p{color:#a9bddb}
 .container{max-width:650px;margin:auto;padding:15px}
-.status{text-align:center;color:#42e5a5;margin:12px}
+.status{text-align:center;color:#42e5a5;margin:12px;overflow-wrap:anywhere}
 .chat{
   height:45vh;min-height:280px;overflow-y:auto;
   background:#111d35;border-radius:15px;padding:15px
@@ -43,7 +43,7 @@ button{
   background:#168cff;color:white;font-size:15px;
   cursor:pointer
 }
-button:disabled{opacity:.5}
+button:disabled{opacity:.5;cursor:not-allowed}
 .mic{width:100%;margin-top:12px;background:#08a77c}
 .handsfree{width:100%;margin-top:10px;background:#8055d8}
 .options{
@@ -116,8 +116,9 @@ footer{text-align:center;color:#778ba9;margin:20px}
 
   <div class="controls">
     <input id="input" type="text"
-      placeholder="Yahan apna sawal likhein...">
-    <button id="sendBtn">Send</button>
+      placeholder="Yahan apna sawal likhein..."
+      disabled>
+    <button id="sendBtn" disabled>Send</button>
   </div>
 
   <button class="mic" id="micBtn">
@@ -198,6 +199,7 @@ let isListening = false;
 let isSpeaking = false;
 let isProcessing = false;
 let currentSession = null;
+let historyLoading = false;
 
 const SpeechRecognition =
   window.SpeechRecognition ||
@@ -230,10 +232,9 @@ function updateAuthUI(session) {
     logoutBtn.style.display = "block";
 
     input.disabled = false;
-    sendBtn.disabled = false;
+    sendBtn.disabled = isProcessing;
   } else {
-    accountStatus.textContent =
-      "Login ya signup karein.";
+    accountStatus.textContent = "Login ya signup karein.";
 
     authButtons.style.display = "flex";
     logoutBtn.style.display = "none";
@@ -245,41 +246,66 @@ function updateAuthUI(session) {
 
 // LOAD PRIVATE MEMORY
 async function loadHistory() {
-  if (!currentSession) return;
+  if (!currentSession || !currentSession.user) {
+    return false;
+  }
 
+  if (historyLoading) return false;
+
+  historyLoading = true;
   statusText.textContent = "Memory load ho rahi hai...";
 
-  const { data, error } = await supabase
-    .from("alex_memories")
-    .select("role,content")
-    .order("created_at", { ascending: true })
-    .limit(20);
+  try {
+    const userId = currentSession.user.id;
 
-  if (error) {
-    statusText.textContent = "Memory load error";
-    console.error(error);
-    return;
+    const { data, error } = await supabase
+      .from("alex_memories")
+      .select("role,content,created_at")
+      .eq("user_id", userId)
+      .order("created_at", { ascending: false })
+      .limit(20);
+
+    if (error) {
+      console.error("ALEX MEMORY ERROR:", error);
+      statusText.textContent =
+        "Memory error: " + error.message;
+      return false;
+    }
+
+    // Latest 20 messages ko chronological order mein dikhana
+    const messages = (data || []).reverse();
+
+    clearDisplayedChat();
+    lastReply = "";
+
+    if (messages.length === 0) {
+      addMessage(
+        "Assalam o Alaikum! Main ALEX hoon. Aaj humari pehli chat hai.",
+        "bot"
+      );
+    } else {
+      messages.forEach(item => {
+        if (item.role === "user") {
+          addMessage(item.content, "user");
+        } else if (item.role === "assistant") {
+          addMessage("ALEX: " + item.content, "bot");
+          lastReply = item.content;
+        }
+      });
+    }
+
+    statusText.textContent = "● ALEX is ready";
+    return true;
+
+  } catch (error) {
+    console.error("ALEX MEMORY ERROR:", error);
+    statusText.textContent =
+      "Memory error: " + error.message;
+    return false;
+
+  } finally {
+    historyLoading = false;
   }
-
-  clearDisplayedChat();
-
-  if (!data || data.length === 0) {
-    addMessage(
-      "Assalam o Alaikum! Main ALEX hoon. Aaj humari pehli chat hai.",
-      "bot"
-    );
-  } else {
-    data.forEach(item => {
-      if (item.role === "user") {
-        addMessage(item.content, "user");
-      } else if (item.role === "assistant") {
-        addMessage("ALEX: " + item.content, "bot");
-        lastReply = item.content;
-      }
-    });
-  }
-
-  statusText.textContent = "● ALEX is ready";
 }
 
 // SIGN UP
@@ -288,12 +314,14 @@ async function signUp() {
   const password = passwordInput.value;
 
   if (!email || !password) {
-    statusText.textContent = "Email aur password enter karein";
+    statusText.textContent =
+      "Email aur password enter karein";
     return;
   }
 
   if (password.length < 8) {
-    statusText.textContent = "Password kam az kam 8 characters ka ho";
+    statusText.textContent =
+      "Password kam az kam 8 characters ka ho";
     return;
   }
 
@@ -308,14 +336,14 @@ async function signUp() {
   });
 
   if (error) {
-    statusText.textContent = "Signup error: " + error.message;
+    statusText.textContent =
+      "Signup error: " + error.message;
     return;
   }
 
   if (data.session) {
     updateAuthUI(data.session);
     await loadHistory();
-    statusText.textContent = "Account ready!";
   } else {
     statusText.textContent =
       "Signup ho gaya! Email confirmation link check karein.";
@@ -328,62 +356,89 @@ async function login() {
   const password = passwordInput.value;
 
   if (!email || !password) {
-    statusText.textContent = "Email aur password enter karein";
+    statusText.textContent =
+      "Email aur password enter karein";
     return;
   }
 
   statusText.textContent = "Login ho raha hai...";
 
-  const { data, error } = await supabase.auth.signInWithPassword({
-    email,
-    password
-  });
+  const { data, error } =
+    await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
 
   if (error) {
-    statusText.textContent = "Login error: " + error.message;
+    statusText.textContent =
+      "Login error: " + error.message;
     return;
   }
 
   updateAuthUI(data.session);
-  await loadHistory();
 
-  statusText.textContent = "● ALEX is ready";
+  const loaded = await loadHistory();
+
+  if (loaded) {
+    statusText.textContent = "● ALEX is ready";
+  }
 }
 
 // LOGOUT
 async function logout() {
   stopSpeech();
 
+  if (recognition && isListening) {
+    recognition.stop();
+  }
+
+  handsFree = false;
+  updateHandsFreeButton();
+
   const { error } = await supabase.auth.signOut();
 
   if (error) {
-    statusText.textContent = "Logout error: " + error.message;
+    statusText.textContent =
+      "Logout error: " + error.message;
     return;
   }
 
   currentSession = null;
   updateAuthUI(null);
   clearDisplayedChat();
+  lastReply = "";
 
   addMessage("Aap logout ho gaye hain.", "bot");
   statusText.textContent = "Logout successful";
 }
 
 // AUTH SESSION
-const { data: sessionData } =
+const { data: sessionData, error: sessionError } =
   await supabase.auth.getSession();
 
-updateAuthUI(sessionData.session);
+if (sessionError) {
+  statusText.textContent =
+    "Session error: " + sessionError.message;
+} else {
+  updateAuthUI(sessionData.session);
 
-if (sessionData.session) {
-  await loadHistory();
+  if (sessionData.session) {
+    await loadHistory();
+  } else {
+    statusText.textContent = "Pehle login karein";
+  }
 }
 
 supabase.auth.onAuthStateChange((event, session) => {
   updateAuthUI(session);
 
-  if (session) {
+  if (event === "SIGNED_IN" && session) {
     setTimeout(() => loadHistory(), 0);
+  }
+
+  if (event === "SIGNED_OUT") {
+    clearDisplayedChat();
+    lastReply = "";
   }
 });
 
@@ -433,7 +488,8 @@ if ("speechSynthesis" in window) {
 // SPEAK
 function speak(text) {
   if (!("speechSynthesis" in window)) {
-    statusText.textContent = "Voice supported nahi hai";
+    statusText.textContent =
+      "Voice supported nahi hai";
     return;
   }
 
@@ -465,7 +521,8 @@ function speak(text) {
 
   speech.onerror = (event) => {
     isSpeaking = false;
-    statusText.textContent = "Voice error: " + event.error;
+    statusText.textContent =
+      "Voice error: " + event.error;
 
     if (handsFree) startRecognition();
   };
@@ -497,7 +554,8 @@ async function sendMessage() {
   if (!message || isProcessing) return;
 
   if (!currentSession) {
-    statusText.textContent = "Pehle ALEX mein login karein";
+    statusText.textContent =
+      "Pehle ALEX mein login karein";
     return;
   }
 
@@ -513,7 +571,9 @@ async function sendMessage() {
       await supabase.auth.getSession();
 
     if (sessionError || !sessionData.session) {
-      throw new Error("Login expired. Dobara login karein.");
+      throw new Error(
+        "Login expired. Dobara login karein."
+      );
     }
 
     const token = sessionData.session.access_token;
@@ -537,12 +597,15 @@ async function sendMessage() {
       data = JSON.parse(responseText);
     } catch {
       throw new Error(
-        "Server response error: " + responseText.slice(0, 200)
+        "Server response error: " +
+        responseText.slice(0, 200)
       );
     }
 
     if (!response.ok) {
-      throw new Error(data.error || "HTTP " + response.status);
+      throw new Error(
+        data.error || "HTTP " + response.status
+      );
     }
 
     if (!data.reply || typeof data.reply !== "string") {
@@ -556,11 +619,17 @@ async function sendMessage() {
     speak(reply);
 
   } catch (error) {
-    addMessage("Connection error: " + error.message, "bot");
-    statusText.textContent = "⚠️ Connection error";
+    console.error("ALEX SERVER ERROR:", error);
+    addMessage(
+      "Connection error: " + error.message,
+      "bot"
+    );
+    statusText.textContent =
+      "⚠️ Connection error";
+
   } finally {
-    sendBtn.disabled = !currentSession;
     isProcessing = false;
+    sendBtn.disabled = !currentSession;
     input.focus();
 
     if (handsFree && !isSpeaking) {
@@ -570,7 +639,9 @@ async function sendMessage() {
 }
 
 input.addEventListener("keydown", event => {
-  if (event.key === "Enter") sendMessage();
+  if (event.key === "Enter") {
+    sendMessage();
+  }
 });
 
 // MICROPHONE
@@ -583,7 +654,8 @@ if (SpeechRecognition) {
 
   recognition.onstart = () => {
     isListening = true;
-    statusText.textContent = "🎤 ALEX sun rahi hai...";
+    statusText.textContent =
+      "🎤 ALEX sun rahi hai...";
   };
 
   recognition.onresult = event => {
@@ -594,7 +666,8 @@ if (SpeechRecognition) {
 
   recognition.onerror = event => {
     isListening = false;
-    statusText.textContent = "Voice error: " + event.error;
+    statusText.textContent =
+      "Voice error: " + event.error;
 
     if (handsFree) {
       handsFree = false;
@@ -618,7 +691,8 @@ function startRecognition() {
   try {
     recognition.start();
   } catch {
-    statusText.textContent = "Microphone dobara try karein";
+    statusText.textContent =
+      "Microphone dobara try karein";
   }
 }
 
@@ -643,7 +717,8 @@ function listen() {
     try {
       recognition.start();
     } catch {
-      statusText.textContent = "Microphone dobara try karein";
+      statusText.textContent =
+        "Microphone dobara try karein";
     }
   }
 }
@@ -683,10 +758,12 @@ function toggleHandsFree() {
 
 function updateHandsFreeButton() {
   if (handsFree) {
-    handsFreeBtn.textContent = "🔄 Hands-Free Mode ON";
+    handsFreeBtn.textContent =
+      "🔄 Hands-Free Mode ON";
     handsFreeBtn.style.background = "#08a77c";
   } else {
-    handsFreeBtn.textContent = "🔄 Hands-Free Mode OFF";
+    handsFreeBtn.textContent =
+      "🔄 Hands-Free Mode OFF";
     handsFreeBtn.style.background = "#8055d8";
   }
 }
@@ -705,16 +782,33 @@ function clearChat() {
 }
 
 // BUTTONS
-document.getElementById("signupBtn").addEventListener("click", signUp);
-document.getElementById("loginBtn").addEventListener("click", login);
+document.getElementById("signupBtn")
+  .addEventListener("click", signUp);
+
+document.getElementById("loginBtn")
+  .addEventListener("click", login);
+
 logoutBtn.addEventListener("click", logout);
 sendBtn.addEventListener("click", sendMessage);
-document.getElementById("micBtn").addEventListener("click", listen);
-handsFreeBtn.addEventListener("click", toggleHandsFree);
-document.getElementById("testVoiceBtn").addEventListener("click", testVoice);
-document.getElementById("repeatBtn").addEventListener("click", speakLast);
-document.getElementById("stopBtn").addEventListener("click", stopSpeech);
-document.getElementById("clearBtn").addEventListener("click", clearChat);
+
+document.getElementById("micBtn")
+  .addEventListener("click", listen);
+
+handsFreeBtn.addEventListener(
+  "click", toggleHandsFree
+);
+
+document.getElementById("testVoiceBtn")
+  .addEventListener("click", testVoice);
+
+document.getElementById("repeatBtn")
+  .addEventListener("click", speakLast);
+
+document.getElementById("stopBtn")
+  .addEventListener("click", stopSpeech);
+
+document.getElementById("clearBtn")
+  .addEventListener("click", clearChat);
 
 </script>
 </body>
