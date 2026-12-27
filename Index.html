@@ -1,0 +1,312 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ALEX AI</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;background:#080f20;color:white;
+ font-family:Arial,sans-serif
+}
+header{
+ text-align:center;padding:22px;
+ background:#111d35;border-bottom:1px solid #29466d
+}
+h1{color:#55aaff;margin:5px;font-size:32px}
+header p{color:#a9bddb}
+.container{max-width:650px;margin:auto;padding:15px}
+.status{text-align:center;color:#42e5a5;margin:12px}
+.chat{
+ height:52vh;min-height:300px;overflow-y:auto;
+ background:#111d35;border-radius:15px;padding:15px
+}
+.message{
+ padding:12px;margin:12px 0;
+ border-radius:12px;max-width:90%;line-height:1.6;
+ overflow-wrap:anywhere
+}
+.bot{background:#20395e}
+.user{background:#1768b7;margin-left:auto;text-align:right}
+.controls{display:flex;gap:8px;margin-top:15px}
+input{
+ flex:1;min-width:0;padding:14px;border-radius:12px;
+ border:1px solid #34537e;background:#17243b;
+ color:white;font-size:16px
+}
+button{
+ padding:13px;border:0;border-radius:12px;
+ background:#168cff;color:white;font-size:15px
+}
+.mic{width:100%;margin-top:12px;background:#08a77c}
+.options{margin-top:15px;background:#111d35;padding:15px;border-radius:12px}
+select{
+ width:100%;padding:12px;margin-top:8px;
+ background:#17243b;color:white;border:1px solid #34537e;
+ border-radius:10px
+}
+.bottom{display:flex;gap:8px;margin-top:12px}
+.bottom button{flex:1;background:#263c5e;font-size:12px}
+footer{text-align:center;color:#778ba9;padding:20px}
+</style>
+</head>
+
+<body>
+
+<header>
+<h1>🤖 ALEX AI</h1>
+<p>Your Personal Female Voice Assistant</p>
+</header>
+
+<div class="container">
+
+<div class="status" id="status">● ALEX is ready</div>
+
+<div class="chat" id="chat">
+<div class="message bot">
+Assalam o Alaikum Ali! ❤️
+Main ALEX hoon. Aap mujh se Urdu aur English mein baat kar sakte hain.
+</div>
+</div>
+
+<div class="controls">
+<input id="input" placeholder="Yahan apna sawal likhein..."
+onkeydown="if(event.key==='Enter')sendMessage()">
+<button onclick="sendMessage()">Send</button>
+</div>
+
+<button class="mic" onclick="listen()">🎤 Speak to ALEX</button>
+
+<div class="options">
+<b>👩 ALEX Voice Settings</b>
+<select id="voiceSelect">
+<option value="">Loading voices...</option>
+</select>
+<p style="font-size:12px;color:#9eb5d8">
+Female voice select karein agar aapke phone mein available ho.
+</p>
+<button onclick="testVoice()">🔊 Test Voice</button>
+</div>
+
+<div class="bottom">
+<button onclick="speakLast()">🔊 Repeat</button>
+<button onclick="stopSpeech()">🔇 Stop</button>
+<button onclick="clearChat()">🗑 Clear</button>
+</div>
+
+</div>
+
+<footer>ALEX AI | Made with ❤️</footer>
+
+<script>
+
+let userName=localStorage.getItem("alex_name")||"Ali";
+let lastReply="";
+
+const chat=document.getElementById("chat");
+const statusText=document.getElementById("status");
+const voiceSelect=document.getElementById("voiceSelect");
+
+let voices=[];
+
+function loadVoices(){
+ if(!("speechSynthesis" in window))return;
+
+ voices=speechSynthesis.getVoices();
+ voiceSelect.innerHTML="";
+
+ if(voices.length===0){
+  voiceSelect.innerHTML="<option>No voices available</option>";
+  return;
+ }
+
+ voices.forEach((voice,index)=>{
+  let option=document.createElement("option");
+  option.value=index;
+  option.textContent=voice.name+" ("+voice.lang+")";
+  voiceSelect.appendChild(option);
+ });
+
+ // Prefer Urdu voice, otherwise English voice
+ let preferred=voices.findIndex(v=>
+  v.lang.toLowerCase().startsWith("ur")
+ );
+
+ if(preferred<0){
+  preferred=voices.findIndex(v=>
+   /female|zira|samantha|karen|susan|google uk english female/i
+   .test(v.name)
+  );
+ }
+
+ if(preferred>=0)voiceSelect.value=preferred;
+}
+
+if("speechSynthesis" in window){
+ loadVoices();
+ speechSynthesis.onvoiceschanged=loadVoices;
+}
+
+function addMessage(text,sender){
+ const div=document.createElement("div");
+ div.className="message "+sender;
+ div.textContent=text;
+ chat.appendChild(div);
+ chat.scrollTop=chat.scrollHeight;
+}
+
+function speak(text){
+ if(!("speechSynthesis" in window))return;
+
+ speechSynthesis.cancel();
+
+ let speech=new SpeechSynthesisUtterance(text);
+ speech.lang="ur-PK";
+ speech.rate=0.9;
+ speech.pitch=1.15;
+
+ let index=voiceSelect.value;
+
+ if(index!=="" && voices[index]){
+  speech.voice=voices[index];
+  speech.lang=voices[index].lang;
+ }
+
+ speech.onstart=()=>{
+  statusText.textContent="🔊 ALEX bol rahi hai...";
+ };
+
+ speech.onend=()=>{
+  statusText.textContent="● ALEX is ready";
+ };
+
+ speechSynthesis.speak(speech);
+}
+
+function testVoice(){
+ speak("Assalam o Alaikum Ali! Main ALEX hoon. Aap kaise hain?");
+}
+
+function stopSpeech(){
+ speechSynthesis.cancel();
+ statusText.textContent="● ALEX is ready";
+}
+
+function speakLast(){
+ if(lastReply)speak(lastReply);
+}
+
+function getReply(message){
+
+ let msg=message.toLowerCase().trim();
+
+ if(msg.includes("mera naam")){
+  let name=message.split(/mera naam/i)[1]
+   .replace(/hai|h/gi,"").trim();
+
+  if(name.length>0 && name.length<30){
+   userName=name;
+   localStorage.setItem("alex_name",name);
+   return "Aap ka naam "+userName+" hai. Main yaad rakhungi!";
+  }
+ }
+
+ if(msg.includes("tumhara naam")||msg.includes("who are you"))
+  return "Mera naam ALEX AI hai. Main aapki personal assistant hoon.";
+
+ if(msg.includes("salam")||msg.includes("assalam"))
+  return "Wa Alaikum Assalam "+userName+"! Aap kaise hain?";
+
+ if(msg.includes("hello")||msg.includes("hi"))
+  return "Hello "+userName+"! Main ALEX hoon. Bataiye kya madad karun?";
+
+ if(msg.includes("kaise ho")||msg.includes("how are you"))
+  return "Main theek hoon! Aap sunayein "+userName+"?";
+
+ if(msg.includes("time")||msg.includes("waqt"))
+  return "Abhi waqt hai "+new Date().toLocaleTimeString();
+
+ if(msg.includes("date")||msg.includes("tareekh"))
+  return "Aaj ki tareekh hai "+new Date().toLocaleDateString();
+
+ if(msg.includes("thank"))
+  return "Aapka bohat shukriya!";
+
+ if(msg.includes("help")||msg.includes("madad"))
+  return "Zaroor! Aap mujh se waqt, tareekh aur basic sawalat pooch sakte hain.";
+
+ if(msg.includes("bye")||msg.includes("allah hafiz"))
+  return "Allah Hafiz "+userName+"! Phir baat hogi.";
+
+ return "Maaf kijiye "+userName+"! Is sawal ka jawab dene ke liye mujhe real AI brain se connect karna hoga.";
+}
+
+function sendMessage(){
+
+ let input=document.getElementById("input");
+ let message=input.value.trim();
+
+ if(!message)return;
+
+ addMessage(message,"user");
+ input.value="";
+
+ let reply=getReply(message);
+
+ setTimeout(()=>{
+  addMessage("ALEX: "+reply,"bot");
+  lastReply=reply;
+  speak(reply);
+ },400);
+}
+
+const SpeechRecognition=
+ window.SpeechRecognition||window.webkitSpeechRecognition;
+
+function listen(){
+
+ if(!SpeechRecognition){
+  statusText.textContent="Voice recognition supported nahi hai.";
+  return;
+ }
+
+ let recognition=new SpeechRecognition();
+ recognition.lang="ur-PK";
+ recognition.continuous=false;
+ recognition.interimResults=false;
+
+ statusText.textContent="🎤 ALEX sun rahi hai...";
+
+ recognition.onresult=function(event){
+  let words=event.results[0][0].transcript;
+  document.getElementById("input").value=words;
+  statusText.textContent="● ALEX is ready";
+  sendMessage();
+ };
+
+ recognition.onerror=function(event){
+  statusText.textContent="Voice error: "+event.error;
+ };
+
+ recognition.onend=function(){
+  if(statusText.textContent.includes("sun rahi")){
+   statusText.textContent="● ALEX is ready";
+  }
+ };
+
+ recognition.start();
+}
+
+function clearChat(){
+ chat.innerHTML="";
+ addMessage("Assalam o Alaikum "+userName+"! Main ALEX hoon. Dobara baat shuru karein.","bot");
+ lastReply="";
+ stopSpeech();
+}
+
+</script>
+</body>
+</html>
