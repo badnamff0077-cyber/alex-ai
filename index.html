@@ -57,12 +57,14 @@ footer{text-align:center;color:#778ba9;margin:20px}
 </head>
 
 <body>
+
 <header>
   <h1>🤖 ALEX AI</h1>
   <p>Your Personal Female Voice Assistant</p>
 </header>
 
 <div class="container">
+
   <div id="status" class="status">● ALEX is ready</div>
 
   <div id="chat" class="chat">
@@ -85,6 +87,7 @@ footer{text-align:center;color:#778ba9;margin:20px}
 
   <div class="options">
     <div>👩 ALEX Voice Settings</div>
+
     <select id="voiceSelect">
       <option value="">Loading voices...</option>
     </select>
@@ -101,12 +104,15 @@ footer{text-align:center;color:#778ba9;margin:20px}
       <button onclick="clearChat()">🗑 Clear</button>
     </div>
   </div>
+
 </div>
 
 <footer>ALEX AI | Made with ❤️</footer>
 
 <script>
-const AI_SERVER = "https://alex-ai-samantha.badnamff0077.workers.dev";
+
+// CORRECT CLOUDFLARE SERVER
+const AI_SERVER = "https://alex-ai-server.badnamff0077.workers.dev";
 
 const chat = document.getElementById("chat");
 const statusText = document.getElementById("status");
@@ -117,6 +123,7 @@ const handsFreeBtn = document.getElementById("handsFreeBtn");
 
 let lastReply = "";
 let voices = [];
+
 let handsFree = false;
 let isListening = false;
 let isSpeaking = false;
@@ -127,7 +134,7 @@ const SpeechRecognition =
 
 let recognition = null;
 
-function addMessage(text, sender){
+function addMessage(text,sender){
   const div = document.createElement("div");
   div.className = "message " + sender;
   div.textContent = text;
@@ -135,8 +142,12 @@ function addMessage(text, sender){
   chat.scrollTop = chat.scrollHeight;
 }
 
+// LOAD VOICES
 function loadVoices(){
-  if(!("speechSynthesis" in window)) return;
+  if(!("speechSynthesis" in window)){
+    statusText.textContent = "Voice browser mein supported nahi hai";
+    return;
+  }
 
   voices = speechSynthesis.getVoices();
   voiceSelect.innerHTML = "";
@@ -178,6 +189,7 @@ if("speechSynthesis" in window){
 
 // VOICE SYSTEM
 function speak(text){
+
   if(!("speechSynthesis" in window)){
     statusText.textContent = "Voice supported nahi hai";
     return;
@@ -188,6 +200,7 @@ function speak(text){
   }
 
   const speech = new SpeechSynthesisUtterance(text);
+
   speech.rate = 0.9;
   speech.pitch = 1.1;
   speech.lang = "ur-PK";
@@ -233,36 +246,52 @@ function stopSpeech(){
   if("speechSynthesis" in window){
     speechSynthesis.cancel();
   }
+
   isSpeaking = false;
   statusText.textContent = "● ALEX is ready";
 }
 
 function speakLast(){
-  if(lastReply) speak(lastReply);
+  if(lastReply){
+    speak(lastReply);
+  }
 }
 
 // CHAT SYSTEM
 async function sendMessage(){
+
   const message = input.value.trim();
+
   if(!message || isProcessing) return;
 
   isProcessing = true;
+
   addMessage(message,"user");
   input.value = "";
   sendBtn.disabled = true;
+
   statusText.textContent = "ALEX soch rahi hai...";
 
   try{
+
     const response = await fetch(AI_SERVER,{
       method:"POST",
-      headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({message:message})
+      headers:{
+        "Content-Type":"application/json"
+      },
+      body:JSON.stringify({
+        message:message
+      })
     });
 
     const data = await response.json();
 
     if(!response.ok){
       throw new Error(data.error || "Server error");
+    }
+
+    if(!data.reply){
+      throw new Error("AI reply nahi mila");
     }
 
     let reply = data.reply.trim();
@@ -272,19 +301,24 @@ async function sendMessage(){
     }
 
     lastReply = reply;
+
     addMessage("ALEX: " + lastReply,"bot");
-    statusText.textContent = "● ALEX is ready";
+
     speak(lastReply);
 
   }catch(error){
+
     const errorMessage =
       "Maaf kijiye Ali! AI server se connection nahi ho saka.";
 
     addMessage(errorMessage,"bot");
+
     lastReply = errorMessage;
+
     statusText.textContent = "⚠️ Connection error";
 
   }finally{
+
     sendBtn.disabled = false;
     isProcessing = false;
     input.focus();
@@ -296,12 +330,16 @@ async function sendMessage(){
 }
 
 input.addEventListener("keydown",function(event){
-  if(event.key === "Enter") sendMessage();
+  if(event.key === "Enter"){
+    sendMessage();
+  }
 });
 
 // MICROPHONE SYSTEM
 if(SpeechRecognition){
+
   recognition = new SpeechRecognition();
+
   recognition.lang = "ur-PK";
   recognition.continuous = false;
   recognition.interimResults = false;
@@ -312,14 +350,20 @@ if(SpeechRecognition){
   };
 
   recognition.onresult = (event)=>{
+
     const words = event.results[0][0].transcript;
+
     input.value = words;
+
     recognition.stop();
+
     sendMessage();
   };
 
   recognition.onerror = (event)=>{
+
     isListening = false;
+
     statusText.textContent = "Voice error: " + event.error;
 
     if(handsFree){
@@ -329,6 +373,7 @@ if(SpeechRecognition){
   };
 
   recognition.onend = ()=>{
+
     isListening = false;
 
     if(handsFree && !isProcessing && !isSpeaking){
@@ -337,8 +382,11 @@ if(SpeechRecognition){
   };
 }
 
+// START LISTENING
 function startRecognition(){
+
   if(!handsFree || !recognition) return;
+
   if(isListening || isSpeaking || isProcessing) return;
 
   try{
@@ -348,7 +396,9 @@ function startRecognition(){
   }
 }
 
+// MANUAL MICROPHONE
 function listen(){
+
   if(!recognition){
     statusText.textContent = "Voice recognition supported nahi hai";
     return;
@@ -370,14 +420,20 @@ function listen(){
 
 // HANDS-FREE MODE
 function toggleHandsFree(){
+
   handsFree = !handsFree;
+
   updateHandsFreeButton();
 
   if(handsFree){
+
     if(!recognition){
       handsFree = false;
       updateHandsFreeButton();
-      statusText.textContent = "Voice recognition supported nahi hai";
+
+      statusText.textContent =
+        "Voice recognition supported nahi hai";
+
       return;
     }
 
@@ -386,15 +442,19 @@ function toggleHandsFree(){
     if(!isSpeaking && !isProcessing){
       startRecognition();
     }
+
   }else{
+
     if(recognition && isListening){
       recognition.stop();
     }
+
     statusText.textContent = "Hands-Free Mode OFF";
   }
 }
 
 function updateHandsFreeButton(){
+
   if(handsFree){
     handsFreeBtn.textContent = "🔄 Hands-Free Mode ON";
     handsFreeBtn.style.background = "#08a77c";
@@ -404,15 +464,21 @@ function updateHandsFreeButton(){
   }
 }
 
+// CLEAR CHAT
 function clearChat(){
+
   chat.innerHTML = "";
+
   addMessage(
     "Assalam o Alaikum Ali! Main ALEX hoon. Ali, dobara baat shuru karte hain.",
     "bot"
   );
+
   lastReply = "";
+
   stopSpeech();
 }
+
 </script>
 </body>
 </html>
