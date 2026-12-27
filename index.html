@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -63,7 +62,6 @@ footer{text-align:center;color:#778ba9;padding:20px}
 </header>
 
 <div class="container">
-
 <div class="status" id="status">● ALEX is ready</div>
 
 <div class="chat" id="chat">
@@ -87,7 +85,7 @@ onkeydown="if(event.key==='Enter')sendMessage()">
 <option value="">Loading voices...</option>
 </select>
 <p style="font-size:12px;color:#9eb5d8">
-Female voice select karein agar aapke phone mein available ho.
+Available female voice select karein.
 </p>
 <button onclick="testVoice()">🔊 Test Voice</button>
 </div>
@@ -97,14 +95,11 @@ Female voice select karein agar aapke phone mein available ho.
 <button onclick="stopSpeech()">🔇 Stop</button>
 <button onclick="clearChat()">🗑 Clear</button>
 </div>
-
 </div>
 
 <footer>ALEX AI | Made with ❤️</footer>
 
 <script>
-
-// ALEX AI SERVER
 const AI_SERVER =
 "https://alex-ai-server.badnamff0077.workers.dev";
 
@@ -126,14 +121,19 @@ function addMessage(text,sender){
  chat.scrollTop=chat.scrollHeight;
 }
 
+// VOICE SYSTEM
 function loadVoices(){
- if(!("speechSynthesis" in window))return;
+ if(!("speechSynthesis" in window)){
+  voiceSelect.innerHTML="<option>Voice not supported</option>";
+  return;
+ }
 
- voices=speechSynthesis.getVoices();
+ voices=window.speechSynthesis.getVoices();
  voiceSelect.innerHTML="";
 
  if(voices.length===0){
-  voiceSelect.innerHTML="<option>No voices available</option>";
+  voiceSelect.innerHTML=
+   '<option value="">Default phone voice</option>';
   return;
  }
 
@@ -150,27 +150,34 @@ function loadVoices(){
 
  if(preferred<0){
   preferred=voices.findIndex(v=>
-   /female|zira|samantha|karen|susan|google uk english female/i.test(v.name)
+   /female|zira|samantha|karen|susan/i.test(v.name)
   );
  }
 
- if(preferred>=0)voiceSelect.value=preferred;
+ if(preferred>=0){
+  voiceSelect.value=String(preferred);
+ }
 }
 
 if("speechSynthesis" in window){
  loadVoices();
  speechSynthesis.onvoiceschanged=loadVoices;
+ setTimeout(loadVoices,1000);
+ setTimeout(loadVoices,3000);
 }
 
 function speak(text){
- if(!("speechSynthesis" in window))return;
+ if(!("speechSynthesis" in window)){
+  statusText.textContent="Voice browser mein supported nahi hai";
+  return;
+ }
 
  speechSynthesis.cancel();
 
  const speech=new SpeechSynthesisUtterance(text);
- speech.lang="ur-PK";
  speech.rate=0.9;
- speech.pitch=1.15;
+ speech.pitch=1.1;
+ speech.lang="ur-PK";
 
  const index=voiceSelect.value;
 
@@ -187,15 +194,15 @@ function speak(text){
   statusText.textContent="● ALEX is ready";
  };
 
- speech.onerror=()=>{
-  statusText.textContent="Voice error";
+ speech.onerror=(event)=>{
+  statusText.textContent="Voice error: "+event.error;
  };
 
  speechSynthesis.speak(speech);
 }
 
 function testVoice(){
- speak("Assalam o Alaikum Ali! Main ALEX hoon. Aap kaise hain?");
+ speak("Assalam o Alaikum! Main ALEX hoon. Aap kaise hain?");
 }
 
 function stopSpeech(){
@@ -209,8 +216,8 @@ function speakLast(){
  if(lastReply)speak(lastReply);
 }
 
+// CHAT SYSTEM
 async function sendMessage(){
-
  const message=input.value.trim();
  if(!message)return;
 
@@ -221,15 +228,10 @@ async function sendMessage(){
  statusText.textContent="⏳ ALEX soch rahi hai...";
 
  try{
-
   const response=await fetch(AI_SERVER,{
    method:"POST",
-   headers:{
-    "Content-Type":"application/json"
-   },
-   body:JSON.stringify({
-    message:message
-   })
+   headers:{"Content-Type":"application/json"},
+   body:JSON.stringify({message:message})
   });
 
   const data=await response.json();
@@ -248,25 +250,23 @@ async function sendMessage(){
   speak(lastReply);
 
  }catch(error){
-
   const errorMessage=
    "Maaf kijiye! AI server se connection nahi ho saka. Internet check karein aur dobara try karein.";
 
   addMessage(errorMessage,"bot");
   lastReply=errorMessage;
   statusText.textContent="⚠️ Connection error";
-
  }finally{
   sendBtn.disabled=false;
   input.focus();
  }
 }
 
+// MICROPHONE SYSTEM
 const SpeechRecognition=
  window.SpeechRecognition||window.webkitSpeechRecognition;
 
 function listen(){
-
  if(!SpeechRecognition){
   statusText.textContent="Voice recognition supported nahi hai.";
   return;
@@ -308,7 +308,6 @@ function clearChat(){
  lastReply="";
  stopSpeech();
 }
-
 </script>
 </body>
 </html>
