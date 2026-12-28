@@ -5,56 +5,27 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ALEX AI</title>
-
 <style>
 *{box-sizing:border-box}
-body{
-  margin:0;background:#080f20;color:white;
-  font-family:Arial,sans-serif
-}
-header{
-  text-align:center;padding:22px;
-  background:#111d35;border-bottom:1px solid #29466d
-}
+body{margin:0;background:#080f20;color:white;font-family:Arial,sans-serif}
+header{text-align:center;padding:22px;background:#111d35;border-bottom:1px solid #29466d}
 h1{color:#55aaff;margin:5px;font-size:32px}
 header p{color:#a9bddb}
 .container{max-width:650px;margin:auto;padding:15px}
 .status{text-align:center;color:#42e5a5;margin:12px;overflow-wrap:anywhere}
-.chat{
-  height:45vh;min-height:280px;overflow-y:auto;
-  background:#111d35;border-radius:15px;padding:15px
-}
-.message{
-  padding:12px;margin:12px 0;
-  border-radius:12px;max-width:90%;line-height:1.6;
-  overflow-wrap:anywhere;white-space:pre-wrap
-}
+.chat{height:45vh;min-height:280px;overflow-y:auto;background:#111d35;border-radius:15px;padding:15px}
+.message{padding:12px;margin:12px 0;border-radius:12px;max-width:90%;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
 .bot{background:#20395e}
 .user{background:#1768b7;margin-left:auto;text-align:right}
-input{
-  width:100%;min-width:0;padding:14px;border-radius:12px;
-  border:1px solid #34537e;background:#17243b;
-  color:white;font-size:16px;margin:8px 0
-}
+input{width:100%;min-width:0;padding:14px;border-radius:12px;border:1px solid #34537e;background:#17243b;color:white;font-size:16px;margin:8px 0}
 .controls{display:flex;gap:8px;margin-top:10px}
 .controls input{flex:1;margin:0}
-button{
-  padding:13px;border:0;border-radius:12px;
-  background:#168cff;color:white;font-size:15px;
-  cursor:pointer
-}
+button{padding:13px;border:0;border-radius:12px;background:#168cff;color:white;font-size:15px;cursor:pointer}
 button:disabled{opacity:.5;cursor:not-allowed}
 .mic{width:100%;margin-top:12px;background:#08a77c}
 .handsfree{width:100%;margin-top:10px;background:#8055d8}
-.options{
-  margin-top:15px;background:#111d35;
-  padding:15px;border-radius:15px
-}
-select{
-  width:100%;padding:12px;margin-top:8px;
-  border-radius:10px;border:1px solid #34537e;
-  background:#17243b;color:white
-}
+.options{margin-top:15px;background:#111d35;padding:15px;border-radius:15px}
+select{width:100%;padding:12px;margin-top:8px;border-radius:10px;border:1px solid #34537e;background:#17243b;color:white}
 .row{display:flex;gap:8px;margin-top:12px}
 .row button{flex:1}
 .auth-buttons{display:flex;gap:8px;margin-top:10px}
@@ -64,133 +35,84 @@ select{
 footer{text-align:center;color:#778ba9;margin:20px}
 </style>
 </head>
-
 <body>
 
 <header>
-  <h1>🤖 ALEX AI</h1>
-  <p>Your Personal Female Voice Assistant</p>
+<h1>🤖 ALEX AI</h1>
+<p>Your Personal Female Voice Assistant</p>
 </header>
 
 <div class="container">
+<div id="status" class="status">● ALEX is starting...</div>
 
-  <div id="status" class="status">● ALEX is starting...</div>
+<div class="options">
+<h3>🔐 ALEX Account</h3>
+<div id="accountStatus" class="small">Login ya signup karein.</div>
+<input id="email" type="email" placeholder="Email address" autocomplete="email">
+<input id="password" type="password" placeholder="Password (minimum 8 characters)" autocomplete="current-password">
 
-  <div class="options">
-    <h3>🔐 ALEX Account</h3>
+<div class="auth-buttons" id="authButtons">
+<button id="signupBtn">Sign Up</button>
+<button id="loginBtn">Login</button>
+</div>
 
-    <div id="accountStatus" class="small">
-      Login ya signup karein.
-    </div>
+<button id="logoutBtn" class="logout" style="display:none;width:100%;margin-top:10px">Logout</button>
+<p class="small">Signup ke baad email confirmation aa sakti hai. Apni email check karein.</p>
+</div>
 
-    <input id="email" type="email"
-      placeholder="Email address"
-      autocomplete="email">
+<div id="chat" class="chat">
+<div class="message bot">Assalam o Alaikum! Main ALEX hoon. Login ke baad hum baat kar sakte hain.</div>
+</div>
 
-    <input id="password" type="password"
-      placeholder="Password (minimum 8 characters)"
-      autocomplete="current-password">
+<div class="controls">
+<input id="input" type="text" placeholder="Yahan apna sawal likhein..." disabled>
+<button id="sendBtn" disabled>Send</button>
+</div>
 
-    <div class="auth-buttons" id="authButtons">
-      <button id="signupBtn">Sign Up</button>
-      <button id="loginBtn">Login</button>
-    </div>
+<button class="mic" id="micBtn">🎤 Speak to ALEX</button>
+<button class="handsfree" id="handsFreeBtn">🔄 Hands-Free Mode OFF</button>
 
-    <button id="logoutBtn" class="logout"
-      style="display:none;width:100%;margin-top:10px">
-      Logout
-    </button>
-
-    <p class="small">
-      Signup ke baad email confirmation aa sakti hai.
-      Apni email check karein.
-    </p>
-  </div>
-
-  <div id="chat" class="chat">
-    <div class="message bot">
-      Assalam o Alaikum!
-      Main ALEX hoon. Login ke baad hum baat kar sakte hain.
-    </div>
-  </div>
-
-  <div class="controls">
-    <input id="input" type="text"
-      placeholder="Yahan apna sawal likhein..."
-      disabled>
-    <button id="sendBtn" disabled>Send</button>
-  </div>
-
-  <button class="mic" id="micBtn">
-    🎤 Speak to ALEX
-  </button>
-
-  <button class="handsfree" id="handsFreeBtn">
-    🔄 Hands-Free Mode OFF
-  </button>
-
-  <div class="options">
-    <div>👩 ALEX Voice Settings</div>
-
-    <select id="voiceSelect">
-      <option value="">Loading voices...</option>
-    </select>
-
-    <p class="small">
-      Available voice select karein.
-    </p>
-
-    <button id="testVoiceBtn" style="width:100%">
-      🔊 Test Voice
-    </button>
-
-    <div class="row">
-      <button id="repeatBtn">🔊 Repeat</button>
-      <button id="stopBtn">⛔ Stop</button>
-      <button id="clearBtn">🗑 Clear</button>
-    </div>
-  </div>
-
+<div class="options">
+<div>👩 ALEX Voice Settings</div>
+<select id="voiceSelect">
+<option value="">Loading voices...</option>
+</select>
+<p class="small">Available voice select karein.</p>
+<button id="testVoiceBtn" style="width:100%">🔊 Test Voice</button>
+<div class="row">
+<button id="repeatBtn">🔊 Repeat</button>
+<button id="stopBtn">⛔ Stop</button>
+<button id="clearBtn">🗑 Clear</button>
+</div>
+</div>
 </div>
 
 <footer>ALEX AI | Made with ❤️</footer>
 
 <script type="module">
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
 
-import { createClient } from
-  "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+const SUPABASE_URL = "https://fwvtoqhbjsxfywrwmbly.supabase.co";
+const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_MNpEHtfK0wKrPT1fluuUFA_JKYlzrv2";
 
-// SUPABASE SETTINGS
-const SUPABASE_URL =
-  "https://fwvtoqhbjsxfywrwmbly.supabase.co";
+const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 
-const SUPABASE_PUBLISHABLE_KEY =
-  "sb_publishable_MNpEHtfK0wKrPT1fluuUFA_JKYlzrv2";
+const AI_SERVER = "https://alex-ai-server.badnamff0077.workers.dev";
+const SITE_URL = "https://badnamff0077-cyber.github.io/alex-ai/index.html";
 
-const supabase = createClient(
-  SUPABASE_URL,
-  SUPABASE_PUBLISHABLE_KEY
-);
+const $ = id => document.getElementById(id);
 
-// CLOUDFLARE WORKER
-const AI_SERVER =
-  "https://alex-ai-server.badnamff0077.workers.dev";
-
-const SITE_URL =
-  "https://badnamff0077-cyber.github.io/alex-ai/index.html";
-
-const chat = document.getElementById("chat");
-const statusText = document.getElementById("status");
-const input = document.getElementById("input");
-const sendBtn = document.getElementById("sendBtn");
-const voiceSelect = document.getElementById("voiceSelect");
-const handsFreeBtn = document.getElementById("handsFreeBtn");
-
-const emailInput = document.getElementById("email");
-const passwordInput = document.getElementById("password");
-const accountStatus = document.getElementById("accountStatus");
-const authButtons = document.getElementById("authButtons");
-const logoutBtn = document.getElementById("logoutBtn");
+const chat = $("chat");
+const statusText = $("status");
+const input = $("input");
+const sendBtn = $("sendBtn");
+const voiceSelect = $("voiceSelect");
+const handsFreeBtn = $("handsFreeBtn");
+const emailInput = $("email");
+const passwordInput = $("password");
+const accountStatus = $("accountStatus");
+const authButtons = $("authButtons");
+const logoutBtn = $("logoutBtn");
 
 let lastReply = "";
 let voices = [];
@@ -200,14 +122,12 @@ let isSpeaking = false;
 let isProcessing = false;
 let currentSession = null;
 let historyLoading = false;
+let recognitionStarting = false;
+let manuallyStopped = false;
 
-const SpeechRecognition =
-  window.SpeechRecognition ||
-  window.webkitSpeechRecognition;
-
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 let recognition = null;
 
-// DISPLAY MESSAGE
 function addMessage(text, sender) {
   const div = document.createElement("div");
   div.className = "message " + sender;
@@ -220,69 +140,42 @@ function clearDisplayedChat() {
   chat.innerHTML = "";
 }
 
-// AUTH UI
 function updateAuthUI(session) {
   currentSession = session;
+  const loggedIn = !!(session && session.user);
 
-  if (session && session.user) {
-    accountStatus.textContent =
-      "Logged in: " + session.user.email;
+  accountStatus.textContent = loggedIn
+    ? "Logged in: " + session.user.email
+    : "Login ya signup karein.";
 
-    authButtons.style.display = "none";
-    logoutBtn.style.display = "block";
-
-    input.disabled = false;
-    sendBtn.disabled = isProcessing;
-  } else {
-    accountStatus.textContent = "Login ya signup karein.";
-
-    authButtons.style.display = "flex";
-    logoutBtn.style.display = "none";
-
-    input.disabled = true;
-    sendBtn.disabled = true;
-  }
+  authButtons.style.display = loggedIn ? "none" : "flex";
+  logoutBtn.style.display = loggedIn ? "block" : "none";
+  input.disabled = !loggedIn;
+  sendBtn.disabled = !loggedIn || isProcessing;
 }
 
-// LOAD PRIVATE MEMORY
 async function loadHistory() {
-  if (!currentSession || !currentSession.user) {
-    return false;
-  }
-
-  if (historyLoading) return false;
+  if (!currentSession?.user || historyLoading) return false;
 
   historyLoading = true;
   statusText.textContent = "Memory load ho rahi hai...";
 
   try {
-    const userId = currentSession.user.id;
-
     const { data, error } = await supabase
       .from("alex_memories")
       .select("role,content,created_at")
-      .eq("user_id", userId)
+      .eq("user_id", currentSession.user.id)
       .order("created_at", { ascending: false })
       .limit(20);
 
-    if (error) {
-      console.error("ALEX MEMORY ERROR:", error);
-      statusText.textContent =
-        "Memory error: " + error.message;
-      return false;
-    }
+    if (error) throw error;
 
-    // Latest 20 messages ko chronological order mein dikhana
     const messages = (data || []).reverse();
-
     clearDisplayedChat();
     lastReply = "";
 
-    if (messages.length === 0) {
-      addMessage(
-        "Assalam o Alaikum! Main ALEX hoon. Aaj humari pehli chat hai.",
-        "bot"
-      );
+    if (!messages.length) {
+      addMessage("Assalam o Alaikum! Main ALEX hoon. Aaj humari pehli chat hai.", "bot");
     } else {
       messages.forEach(item => {
         if (item.role === "user") {
@@ -296,110 +189,85 @@ async function loadHistory() {
 
     statusText.textContent = "● ALEX is ready";
     return true;
-
   } catch (error) {
-    console.error("ALEX MEMORY ERROR:", error);
-    statusText.textContent =
-      "Memory error: " + error.message;
+    console.error("MEMORY ERROR:", error);
+    statusText.textContent = "Memory error: " + error.message;
     return false;
-
   } finally {
     historyLoading = false;
   }
 }
 
-// SIGN UP
 async function signUp() {
   const email = emailInput.value.trim();
   const password = passwordInput.value;
 
   if (!email || !password) {
-    statusText.textContent =
-      "Email aur password enter karein";
+    statusText.textContent = "Email aur password enter karein";
     return;
   }
-
   if (password.length < 8) {
-    statusText.textContent =
-      "Password kam az kam 8 characters ka ho";
+    statusText.textContent = "Password kam az kam 8 characters ka ho";
     return;
   }
 
   statusText.textContent = "Account ban raha hai...";
 
-  const { data, error } = await supabase.auth.signUp({
-    email,
-    password,
-    options: {
-      emailRedirectTo: SITE_URL
+  try {
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: { emailRedirectTo: SITE_URL }
+    });
+
+    if (error) throw error;
+
+    if (data.session) {
+      updateAuthUI(data.session);
+      await loadHistory();
+    } else {
+      statusText.textContent = "Signup ho gaya! Email confirmation link check karein.";
     }
-  });
-
-  if (error) {
-    statusText.textContent =
-      "Signup error: " + error.message;
-    return;
-  }
-
-  if (data.session) {
-    updateAuthUI(data.session);
-    await loadHistory();
-  } else {
-    statusText.textContent =
-      "Signup ho gaya! Email confirmation link check karein.";
+  } catch (error) {
+    statusText.textContent = "Signup error: " + error.message;
   }
 }
 
-// LOGIN
 async function login() {
   const email = emailInput.value.trim();
   const password = passwordInput.value;
 
   if (!email || !password) {
-    statusText.textContent =
-      "Email aur password enter karein";
+    statusText.textContent = "Email aur password enter karein";
     return;
   }
 
   statusText.textContent = "Login ho raha hai...";
 
-  const { data, error } =
-    await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
+  try {
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) throw error;
 
-  if (error) {
-    statusText.textContent =
-      "Login error: " + error.message;
-    return;
-  }
-
-  updateAuthUI(data.session);
-
-  const loaded = await loadHistory();
-
-  if (loaded) {
-    statusText.textContent = "● ALEX is ready";
+    updateAuthUI(data.session);
+    await loadHistory();
+  } catch (error) {
+    statusText.textContent = "Login error: " + error.message;
   }
 }
 
-// LOGOUT
 async function logout() {
   stopSpeech();
 
-  if (recognition && isListening) {
-    recognition.stop();
-  }
-
+  manuallyStopped = true;
   handsFree = false;
   updateHandsFreeButton();
+
+  if (recognition && isListening) recognition.stop();
 
   const { error } = await supabase.auth.signOut();
 
   if (error) {
-    statusText.textContent =
-      "Logout error: " + error.message;
+    statusText.textContent = "Logout error: " + error.message;
     return;
   }
 
@@ -407,42 +275,29 @@ async function logout() {
   updateAuthUI(null);
   clearDisplayedChat();
   lastReply = "";
-
   addMessage("Aap logout ho gaye hain.", "bot");
   statusText.textContent = "Logout successful";
 }
 
-// AUTH SESSION
-const { data: sessionData, error: sessionError } =
-  await supabase.auth.getSession();
+const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
 
 if (sessionError) {
-  statusText.textContent =
-    "Session error: " + sessionError.message;
+  statusText.textContent = "Session error: " + sessionError.message;
 } else {
   updateAuthUI(sessionData.session);
-
-  if (sessionData.session) {
-    await loadHistory();
-  } else {
-    statusText.textContent = "Pehle login karein";
-  }
+  if (sessionData.session) await loadHistory();
+  else statusText.textContent = "Pehle login karein";
 }
 
 supabase.auth.onAuthStateChange((event, session) => {
   updateAuthUI(session);
-
-  if (event === "SIGNED_IN" && session) {
-    setTimeout(() => loadHistory(), 0);
-  }
-
+  if (event === "SIGNED_IN" && session) setTimeout(() => loadHistory(), 0);
   if (event === "SIGNED_OUT") {
     clearDisplayedChat();
     lastReply = "";
   }
 });
 
-// LOAD VOICES
 function loadVoices() {
   if (!("speechSynthesis" in window)) return;
 
@@ -450,32 +305,22 @@ function loadVoices() {
   voiceSelect.innerHTML = "";
 
   if (!voices.length) {
-    voiceSelect.innerHTML =
-      '<option value="">Default phone voice</option>';
+    voiceSelect.innerHTML = '<option value="">Default phone voice</option>';
     return;
   }
 
   voices.forEach((voice, index) => {
     const option = document.createElement("option");
     option.value = index;
-    option.textContent =
-      voice.name + " (" + voice.lang + ")";
+    option.textContent = voice.name + " (" + voice.lang + ")";
     voiceSelect.appendChild(option);
   });
 
-  let preferred = voices.findIndex(v =>
-    v.lang.toLowerCase().startsWith("ur")
-  );
-
+  let preferred = voices.findIndex(v => v.lang.toLowerCase().startsWith("ur"));
   if (preferred < 0) {
-    preferred = voices.findIndex(v =>
-      /female|zira|samantha|karen|susan/i.test(v.name)
-    );
+    preferred = voices.findIndex(v => /female|zira|samantha|karen|susan/i.test(v.name));
   }
-
-  if (preferred >= 0) {
-    voiceSelect.value = String(preferred);
-  }
+  if (preferred >= 0) voiceSelect.value = String(preferred);
 }
 
 if ("speechSynthesis" in window) {
@@ -485,23 +330,19 @@ if ("speechSynthesis" in window) {
   setTimeout(loadVoices, 3000);
 }
 
-// SPEAK
 function speak(text) {
   if (!("speechSynthesis" in window)) {
-    statusText.textContent =
-      "Voice supported nahi hai";
+    statusText.textContent = "Voice supported nahi hai";
     return;
   }
 
   speechSynthesis.cancel();
-
   const speech = new SpeechSynthesisUtterance(text);
   speech.rate = 0.9;
   speech.pitch = 1.1;
   speech.lang = "ur-PK";
 
   const index = voiceSelect.value;
-
   if (index !== "" && voices[index]) {
     speech.voice = voices[index];
     speech.lang = voices[index].lang;
@@ -514,31 +355,29 @@ function speak(text) {
 
   speech.onend = () => {
     isSpeaking = false;
-    statusText.textContent = "● ALEX is ready";
-
-    if (handsFree) startRecognition();
+    if (handsFree && !manuallyStopped) {
+      statusText.textContent = "Hands-Free Mode ON";
+      startRecognition();
+    } else {
+      statusText.textContent = "● ALEX is ready";
+    }
   };
 
-  speech.onerror = (event) => {
+  speech.onerror = event => {
     isSpeaking = false;
-    statusText.textContent =
-      "Voice error: " + event.error;
-
-    if (handsFree) startRecognition();
+    statusText.textContent = "Voice error: " + event.error;
+    if (handsFree && !manuallyStopped) startRecognition();
   };
 
   speechSynthesis.speak(speech);
 }
 
 function testVoice() {
-  speak("Assalam o Alaikum! Main ALEX hoon. Aap kaise hain?");
+  speak("Assalam o Alaikum! Main ALEX hoon. Aap kaise hain? Main aapki madad kar sakti hoon.");
 }
 
 function stopSpeech() {
-  if ("speechSynthesis" in window) {
-    speechSynthesis.cancel();
-  }
-
+  if ("speechSynthesis" in window) speechSynthesis.cancel();
   isSpeaking = false;
   statusText.textContent = "● ALEX is ready";
 }
@@ -547,152 +386,123 @@ function speakLast() {
   if (lastReply) speak(lastReply);
 }
 
-// SEND MESSAGE
 async function sendMessage() {
   const message = input.value.trim();
-
   if (!message || isProcessing) return;
 
   if (!currentSession) {
-    statusText.textContent =
-      "Pehle ALEX mein login karein";
+    statusText.textContent = "Pehle ALEX mein login karein";
     return;
   }
 
   isProcessing = true;
   addMessage(message, "user");
-
   input.value = "";
   sendBtn.disabled = true;
   statusText.textContent = "ALEX soch rahi hai...";
 
   try {
-    const { data: sessionData, error: sessionError } =
-      await supabase.auth.getSession();
-
-    if (sessionError || !sessionData.session) {
-      throw new Error(
-        "Login expired. Dobara login karein."
-      );
-    }
-
-    const token = sessionData.session.access_token;
+    const { data: authData, error: authError } = await supabase.auth.getSession();
+    if (authError || !authData.session) throw new Error("Login expired. Dobara login karein.");
 
     const response = await fetch(AI_SERVER, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + token
+        "Authorization": "Bearer " + authData.session.access_token
       },
       body: JSON.stringify({
-        message
+        message,
+        language: "Roman Urdu",
+        assistant_style: "Female assistant. ALEX must refer to herself using feminine grammar."
       })
     });
 
     const responseText = await response.text();
-
-    let data = {};
+    let data;
 
     try {
       data = JSON.parse(responseText);
     } catch {
-      throw new Error(
-        "Server response error: " +
-        responseText.slice(0, 200)
-      );
+      throw new Error("Server response error: " + responseText.slice(0, 200));
     }
 
-    if (!response.ok) {
-      throw new Error(
-        data.error || "HTTP " + response.status
-      );
-    }
+    if (!response.ok) throw new Error(data.error || "HTTP " + response.status);
+    if (!data.reply || typeof data.reply !== "string") throw new Error("AI reply nahi mila");
 
-    if (!data.reply || typeof data.reply !== "string") {
-      throw new Error("AI reply nahi mila");
-    }
-
-    const reply = data.reply.trim();
-
-    lastReply = reply;
-    addMessage("ALEX: " + reply, "bot");
-    speak(reply);
+    lastReply = data.reply.trim();
+    addMessage("ALEX: " + lastReply, "bot");
+    speak(lastReply);
 
   } catch (error) {
     console.error("ALEX SERVER ERROR:", error);
-    addMessage(
-      "Connection error: " + error.message,
-      "bot"
-    );
-    statusText.textContent =
-      "⚠️ Connection error";
-
+    addMessage("Connection error: " + error.message, "bot");
+    statusText.textContent = "⚠️ Connection error";
   } finally {
     isProcessing = false;
     sendBtn.disabled = !currentSession;
     input.focus();
 
-    if (handsFree && !isSpeaking) {
+    if (handsFree && !isSpeaking && !manuallyStopped) {
       startRecognition();
     }
   }
 }
 
 input.addEventListener("keydown", event => {
-  if (event.key === "Enter") {
-    sendMessage();
-  }
+  if (event.key === "Enter") sendMessage();
 });
 
-// MICROPHONE
 if (SpeechRecognition) {
   recognition = new SpeechRecognition();
-
   recognition.lang = "ur-PK";
   recognition.continuous = false;
   recognition.interimResults = false;
 
   recognition.onstart = () => {
+    recognitionStarting = false;
     isListening = true;
-    statusText.textContent =
-      "🎤 ALEX sun rahi hai...";
+    statusText.textContent = "🎤 ALEX sun rahi hai...";
   };
 
   recognition.onresult = event => {
-    input.value = event.results[0][0].transcript;
+    const transcript = event.results[0][0].transcript;
+    input.value = transcript;
     recognition.stop();
     sendMessage();
   };
 
   recognition.onerror = event => {
+    recognitionStarting = false;
     isListening = false;
-    statusText.textContent =
-      "Voice error: " + event.error;
+    statusText.textContent = "Voice error: " + event.error;
 
-    if (handsFree) {
+    if (event.error !== "no-speech" && event.error !== "aborted") {
       handsFree = false;
       updateHandsFreeButton();
     }
   };
 
   recognition.onend = () => {
+    recognitionStarting = false;
     isListening = false;
 
-    if (handsFree && !isProcessing && !isSpeaking) {
-      setTimeout(startRecognition, 500);
+    if (handsFree && !isProcessing && !isSpeaking && !manuallyStopped) {
+      setTimeout(startRecognition, 700);
     }
   };
 }
 
 function startRecognition() {
-  if (!handsFree || !recognition) return;
-  if (isListening || isSpeaking || isProcessing) return;
+  if (!handsFree || !recognition || isListening || recognitionStarting) return;
+  if (isSpeaking || isProcessing || manuallyStopped) return;
 
   try {
+    recognitionStarting = true;
     recognition.start();
   } catch {
-    statusText.textContent =
-      "Microphone dobara try karein";
+    recognitionStarting = false;
+    statusText.textContent = "Microphone dobara try karein";
   }
 }
 
@@ -701,13 +511,12 @@ function listen() {
     statusText.textContent = "Pehle login karein";
     return;
   }
-
   if (!recognition) {
-    statusText.textContent =
-      "Voice recognition supported nahi hai";
+    statusText.textContent = "Voice recognition supported nahi hai";
     return;
   }
 
+  manuallyStopped = false;
   handsFree = false;
   updateHandsFreeButton();
 
@@ -717,99 +526,59 @@ function listen() {
     try {
       recognition.start();
     } catch {
-      statusText.textContent =
-        "Microphone dobara try karein";
+      statusText.textContent = "Microphone dobara try karein";
     }
   }
 }
 
-// HANDS FREE
 function toggleHandsFree() {
   if (!currentSession) {
     statusText.textContent = "Pehle login karein";
     return;
   }
 
+  if (!recognition) {
+    statusText.textContent = "Voice recognition supported nahi hai";
+    return;
+  }
+
   handsFree = !handsFree;
+  manuallyStopped = !handsFree;
   updateHandsFreeButton();
 
   if (handsFree) {
-    if (!recognition) {
-      handsFree = false;
-      updateHandsFreeButton();
-      statusText.textContent =
-        "Voice recognition supported nahi hai";
-      return;
-    }
-
     statusText.textContent = "Hands-Free Mode ON";
-
-    if (!isSpeaking && !isProcessing) {
-      startRecognition();
-    }
+    startRecognition();
   } else {
-    if (recognition && isListening) {
-      recognition.stop();
-    }
-
+    if (isListening) recognition.stop();
     statusText.textContent = "Hands-Free Mode OFF";
   }
 }
 
 function updateHandsFreeButton() {
-  if (handsFree) {
-    handsFreeBtn.textContent =
-      "🔄 Hands-Free Mode ON";
-    handsFreeBtn.style.background = "#08a77c";
-  } else {
-    handsFreeBtn.textContent =
-      "🔄 Hands-Free Mode OFF";
-    handsFreeBtn.style.background = "#8055d8";
-  }
+  handsFreeBtn.textContent = handsFree
+    ? "🔄 Hands-Free Mode ON"
+    : "🔄 Hands-Free Mode OFF";
+  handsFreeBtn.style.background = handsFree ? "#08a77c" : "#8055d8";
 }
 
-// CLEAR DISPLAY ONLY
 function clearChat() {
   clearDisplayedChat();
-
-  addMessage(
-    "Chat screen clear ho gayi. Saved memory delete nahi hui.",
-    "bot"
-  );
-
+  addMessage("Chat screen clear ho gayi. Saved memory delete nahi hui.", "bot");
   lastReply = "";
   stopSpeech();
 }
 
-// BUTTONS
-document.getElementById("signupBtn")
-  .addEventListener("click", signUp);
-
-document.getElementById("loginBtn")
-  .addEventListener("click", login);
-
+$("signupBtn").addEventListener("click", signUp);
+$("loginBtn").addEventListener("click", login);
 logoutBtn.addEventListener("click", logout);
 sendBtn.addEventListener("click", sendMessage);
-
-document.getElementById("micBtn")
-  .addEventListener("click", listen);
-
-handsFreeBtn.addEventListener(
-  "click", toggleHandsFree
-);
-
-document.getElementById("testVoiceBtn")
-  .addEventListener("click", testVoice);
-
-document.getElementById("repeatBtn")
-  .addEventListener("click", speakLast);
-
-document.getElementById("stopBtn")
-  .addEventListener("click", stopSpeech);
-
-document.getElementById("clearBtn")
-  .addEventListener("click", clearChat);
-
+$("micBtn").addEventListener("click", listen);
+handsFreeBtn.addEventListener("click", toggleHandsFree);
+$("testVoiceBtn").addEventListener("click", testVoice);
+$("repeatBtn").addEventListener("click", speakLast);
+$("stopBtn").addEventListener("click", stopSpeech);
+$("clearBtn").addEventListener("click", clearChat);
 </script>
 </body>
 </html>
