@@ -75,9 +75,9 @@ footer{text-align:center;color:#778ba9;margin:20px}
 <div class="options">
 <div>👩 ALEX Voice Settings</div>
 <select id="voiceSelect">
-<option value="">Loading voices...</option>
+<option value="">Phone default voice</option>
 </select>
-<p class="small">Available voice select karein.</p>
+<p class="small">Available phone voice select karein.</p>
 <button id="testVoiceBtn" style="width:100%">🔊 Test Voice</button>
 <div class="row">
 <button id="repeatBtn">🔊 Repeat</button>
@@ -124,8 +124,12 @@ let currentSession = null;
 let historyLoading = false;
 let recognitionStarting = false;
 let manuallyStopped = false;
+let activeUtterance = null;
+let speechRunId = 0;
 
-const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
 let recognition = null;
 
 function addMessage(text, sender) {
@@ -206,6 +210,7 @@ async function signUp() {
     statusText.textContent = "Email aur password enter karein";
     return;
   }
+
   if (password.length < 8) {
     statusText.textContent = "Password kam az kam 8 characters ka ho";
     return;
@@ -245,7 +250,11 @@ async function login() {
   statusText.textContent = "Login ho raha hai...";
 
   try {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email,
+      password
+    });
+
     if (error) throw error;
 
     updateAuthUI(data.session);
@@ -279,115 +288,236 @@ async function logout() {
   statusText.textContent = "Logout successful";
 }
 
-const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+const { data: sessionData, error: sessionError } =
+  await supabase.auth.getSession();
 
 if (sessionError) {
   statusText.textContent = "Session error: " + sessionError.message;
 } else {
   updateAuthUI(sessionData.session);
-  if (sessionData.session) await loadHistory();
-  else statusText.textContent = "Pehle login karein";
+
+  if (sessionData.session) {
+    await loadHistory();
+  } else {
+    statusText.textContent = "Pehle login karein";
+  }
 }
 
 supabase.auth.onAuthStateChange((event, session) => {
   updateAuthUI(session);
-  if (event === "SIGNED_IN" && session) setTimeout(() => loadHistory(), 0);
+
+  if (event === "SIGNED_IN" && session) {
+    setTimeout(() => loadHistory(), 0);
+  }
+
   if (event === "SIGNED_OUT") {
     clearDisplayedChat();
     lastReply = "";
   }
 });
 
+// ------------------------------
+// IMPROVED VOICE SYSTEM
+// ------------------------------
+
 function loadVoices() {
-  if (!("speechSynthesis" in window)) return;
-
-  voices = speechSynthesis.getVoices();
-  voiceSelect.innerHTML = "";
-
-  if (!voices.length) {
-    voiceSelect.innerHTML = '<option value="">Default phone voice</option>';
+  if (!("speechSynthesis" in window)) {
+    voiceSelect.innerHTML =
+      '<option value="">Voice not supported</option>';
     return;
   }
 
+  const available = window.speechSynthesis.getVoices();
+
+  if (!available.length) {
+    voiceSelect.innerHTML =
+      '<option value="">Phone default voice</option>';
+    return;
+  }
+
+  voices = available;
+  voiceSelect.innerHTML = "";
+
+  const defaultOption = document.createElement("option");
+  defaultOption.value = "";
+  defaultOption.textContent = "Phone default voice";
+  voiceSelect.appendChild(defaultOption);
+
   voices.forEach((voice, index) => {
     const option = document.createElement("option");
-    option.value = index;
+    option.value = String(index);
     option.textContent = voice.name + " (" + voice.lang + ")";
     voiceSelect.appendChild(option);
   });
 
-  let preferred = voices.findIndex(v => v.lang.toLowerCase().startsWith("ur"));
-  if (preferred < 0) {
-    preferred = voices.findIndex(v => /female|zira|samantha|karen|susan/i.test(v.name));
+  const preferred = voices.findIndex(voice =>
+    /^ur(-|$)/i.test(voice.lang)
+  );
+
+  if (preferred >= 0) {
+    voiceSelect.value = String(preferred);
   }
-  if (preferred >= 0) voiceSelect.value = String(preferred);
 }
 
 if ("speechSynthesis" in window) {
   loadVoices();
-  speechSynthesis.onvoiceschanged = loadVoices;
+
+  window.speechSynthesis.addEventListener(
+    "voiceschanged",
+    loadVoices
+  );
+
   setTimeout(loadVoices, 1000);
-  setTimeout(loadVoices, 3000);
+  setTimeout(loadVoices, 2500);
+  setTimeout(loadVoices, 5000);
 }
 
-function speak(text) {
-  if (!("speechSynthesis" in window)) {
-    statusText.textContent = "Voice supported nahi hai";
-    return;
+function finishSpeech(runId) {
+  if (runId !== speechRunId) return;
+
+  isSpeaking = false;
+  activeUtterance = null;
+
+  if (handsFree && !manuallyStopped && !isProcessing) {
+    statusText.textContent = "Hands-Free Mode ON";
+    setTimeout(startRecognition, 500);
+  } else {
+    statusText.textContent = "● ALEX is ready";
+  }
+}
+
+function speakAttempt(text, runId, useSelectedVoice) {
+  if (runId !== speechRunId) return;
+
+  const utterance = new SpeechSynthesisUtterance(text);
+  activeUtterance = utterance;
+
+  utterance.rate = 0.88;
+  utterance.pitch = 1.05;
+  utterance.volume = 1;
+
+  if (useSelectedVoice && voiceSelect.value !== "") {
+    const selected = voices[Number(voiceSelect.value)];
+
+    if (selected) {
+      utterance.voice = selected;
+      utterance.lang = selected.lang;
+    }
   }
 
-  speechSynthesis.cancel();
-  const speech = new SpeechSynthesisUtterance(text);
-  speech.rate = 0.9;
-  speech.pitch = 1.1;
-  speech.lang = "ur-PK";
+  utterance.onstart = () => {
+    if (runId !== speechRunId) return;
 
-  const index = voiceSelect.value;
-  if (index !== "" && voices[index]) {
-    speech.voice = voices[index];
-    speech.lang = voices[index].lang;
-  }
-
-  speech.onstart = () => {
     isSpeaking = true;
     statusText.textContent = "ALEX bol rahi hai...";
   };
 
-  speech.onend = () => {
-    isSpeaking = false;
-    if (handsFree && !manuallyStopped) {
-      statusText.textContent = "Hands-Free Mode ON";
-      startRecognition();
-    } else {
-      statusText.textContent = "● ALEX is ready";
+  utterance.onend = () => {
+    finishSpeech(runId);
+  };
+
+  utterance.onerror = event => {
+    if (runId !== speechRunId) return;
+
+    console.error("Speech error:", event.error);
+
+    if (event.error === "canceled" || event.error === "interrupted") {
+      finishSpeech(runId);
+      return;
     }
-  };
 
-  speech.onerror = event => {
+    // Selected voice fail ho to default phone voice try karo.
+    if (useSelectedVoice) {
+      console.warn("Selected voice failed. Trying phone default.");
+
+      activeUtterance = null;
+      isSpeaking = false;
+
+      setTimeout(() => {
+        if (runId === speechRunId) {
+          speakAttempt(text, runId, false);
+        }
+      }, 400);
+
+      return;
+    }
+
     isSpeaking = false;
-    statusText.textContent = "Voice error: " + event.error;
-    if (handsFree && !manuallyStopped) startRecognition();
+    activeUtterance = null;
+    statusText.textContent =
+      "Phone TTS voice error. Android Text-to-speech settings check karein.";
   };
 
-  speechSynthesis.speak(speech);
+  try {
+    window.speechSynthesis.speak(utterance);
+    window.speechSynthesis.resume();
+  } catch (error) {
+    console.error("Speech start error:", error);
+    statusText.textContent = "Voice start nahi ho saki.";
+    isSpeaking = false;
+  }
+}
+
+function speak(text) {
+  if (!("speechSynthesis" in window)) {
+    statusText.textContent = "Is browser mein voice supported nahi hai.";
+    return;
+  }
+
+  const clean = String(text || "").trim();
+
+  if (!clean) return;
+
+  speechRunId++;
+  const runId = speechRunId;
+
+  isSpeaking = false;
+  activeUtterance = null;
+
+  window.speechSynthesis.cancel();
+
+  // Android par cancel ke foran baad speak karne se failure ho sakti hai.
+  setTimeout(() => {
+    if (runId !== speechRunId) return;
+
+    loadVoices();
+    speakAttempt(clean, runId, true);
+  }, 300);
 }
 
 function testVoice() {
-  speak("Assalam o Alaikum! Main ALEX hoon. Aap kaise hain? Main aapki madad kar sakti hoon.");
+  speak(
+    "Assalam o Alaikum! Main ALEX hoon. Aap kaise hain? Main aapki madad kar sakti hoon."
+  );
 }
 
 function stopSpeech() {
-  if ("speechSynthesis" in window) speechSynthesis.cancel();
+  speechRunId++;
+
+  if ("speechSynthesis" in window) {
+    window.speechSynthesis.cancel();
+  }
+
+  activeUtterance = null;
   isSpeaking = false;
-  statusText.textContent = "● ALEX is ready";
+  statusText.textContent = "Voice stopped";
 }
 
 function speakLast() {
-  if (lastReply) speak(lastReply);
+  if (lastReply) {
+    speak(lastReply);
+  } else {
+    statusText.textContent = "Repeat karne ke liye pehle jawab hasil karein.";
+  }
 }
+
+// ------------------------------
+// SEND MESSAGE
+// ------------------------------
 
 async function sendMessage() {
   const message = input.value.trim();
+
   if (!message || isProcessing) return;
 
   if (!currentSession) {
@@ -402,19 +532,25 @@ async function sendMessage() {
   statusText.textContent = "ALEX soch rahi hai...";
 
   try {
-    const { data: authData, error: authError } = await supabase.auth.getSession();
-    if (authError || !authData.session) throw new Error("Login expired. Dobara login karein.");
+    const { data: authData, error: authError } =
+      await supabase.auth.getSession();
+
+    if (authError || !authData.session) {
+      throw new Error("Login expired. Dobara login karein.");
+    }
 
     const response = await fetch(AI_SERVER, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        "Authorization": "Bearer " + authData.session.access_token
+        "Authorization":
+          "Bearer " + authData.session.access_token
       },
       body: JSON.stringify({
         message,
         language: "Roman Urdu",
-        assistant_style: "Female assistant. ALEX must refer to herself using feminine grammar."
+        assistant_style:
+          "Female assistant. ALEX must refer to herself using feminine grammar."
       })
     });
 
@@ -424,14 +560,23 @@ async function sendMessage() {
     try {
       data = JSON.parse(responseText);
     } catch {
-      throw new Error("Server response error: " + responseText.slice(0, 200));
+      throw new Error(
+        "Server response error: " + responseText.slice(0, 200)
+      );
     }
 
-    if (!response.ok) throw new Error(data.error || "HTTP " + response.status);
-    if (!data.reply || typeof data.reply !== "string") throw new Error("AI reply nahi mila");
+    if (!response.ok) {
+      throw new Error(data.error || "HTTP " + response.status);
+    }
+
+    if (!data.reply || typeof data.reply !== "string") {
+      throw new Error("AI reply nahi mila");
+    }
 
     lastReply = data.reply.trim();
     addMessage("ALEX: " + lastReply, "bot");
+
+    // Text reply ke baad improved voice playback.
     speak(lastReply);
 
   } catch (error) {
@@ -442,19 +587,22 @@ async function sendMessage() {
     isProcessing = false;
     sendBtn.disabled = !currentSession;
     input.focus();
-
-    if (handsFree && !isSpeaking && !manuallyStopped) {
-      startRecognition();
-    }
   }
 }
 
 input.addEventListener("keydown", event => {
-  if (event.key === "Enter") sendMessage();
+  if (event.key === "Enter") {
+    sendMessage();
+  }
 });
+
+// ------------------------------
+// MICROPHONE
+// ------------------------------
 
 if (SpeechRecognition) {
   recognition = new SpeechRecognition();
+
   recognition.lang = "ur-PK";
   recognition.continuous = false;
   recognition.interimResults = false;
@@ -468,6 +616,7 @@ if (SpeechRecognition) {
   recognition.onresult = event => {
     const transcript = event.results[0][0].transcript;
     input.value = transcript;
+
     recognition.stop();
     sendMessage();
   };
@@ -475,9 +624,13 @@ if (SpeechRecognition) {
   recognition.onerror = event => {
     recognitionStarting = false;
     isListening = false;
-    statusText.textContent = "Voice error: " + event.error;
 
-    if (event.error !== "no-speech" && event.error !== "aborted") {
+    statusText.textContent = "Microphone error: " + event.error;
+
+    if (
+      event.error !== "no-speech" &&
+      event.error !== "aborted"
+    ) {
       handsFree = false;
       updateHandsFreeButton();
     }
@@ -487,20 +640,31 @@ if (SpeechRecognition) {
     recognitionStarting = false;
     isListening = false;
 
-    if (handsFree && !isProcessing && !isSpeaking && !manuallyStopped) {
+    if (
+      handsFree &&
+      !isProcessing &&
+      !isSpeaking &&
+      !manuallyStopped
+    ) {
       setTimeout(startRecognition, 700);
     }
   };
 }
 
 function startRecognition() {
-  if (!handsFree || !recognition || isListening || recognitionStarting) return;
+  if (
+    !handsFree ||
+    !recognition ||
+    isListening ||
+    recognitionStarting
+  ) return;
+
   if (isSpeaking || isProcessing || manuallyStopped) return;
 
   try {
     recognitionStarting = true;
     recognition.start();
-  } catch {
+  } catch (error) {
     recognitionStarting = false;
     statusText.textContent = "Microphone dobara try karein";
   }
@@ -511,6 +675,7 @@ function listen() {
     statusText.textContent = "Pehle login karein";
     return;
   }
+
   if (!recognition) {
     statusText.textContent = "Voice recognition supported nahi hai";
     return;
@@ -525,7 +690,7 @@ function listen() {
   } else {
     try {
       recognition.start();
-    } catch {
+    } catch (error) {
       statusText.textContent = "Microphone dobara try karein";
     }
   }
@@ -559,15 +724,26 @@ function updateHandsFreeButton() {
   handsFreeBtn.textContent = handsFree
     ? "🔄 Hands-Free Mode ON"
     : "🔄 Hands-Free Mode OFF";
-  handsFreeBtn.style.background = handsFree ? "#08a77c" : "#8055d8";
+
+  handsFreeBtn.style.background =
+    handsFree ? "#08a77c" : "#8055d8";
 }
 
 function clearChat() {
   clearDisplayedChat();
-  addMessage("Chat screen clear ho gayi. Saved memory delete nahi hui.", "bot");
+
+  addMessage(
+    "Chat screen clear ho gayi. Saved memory delete nahi hui.",
+    "bot"
+  );
+
   lastReply = "";
   stopSpeech();
 }
+
+// ------------------------------
+// BUTTONS
+// ------------------------------
 
 $("signupBtn").addEventListener("click", signUp);
 $("loginBtn").addEventListener("click", login);
@@ -579,6 +755,7 @@ $("testVoiceBtn").addEventListener("click", testVoice);
 $("repeatBtn").addEventListener("click", speakLast);
 $("stopBtn").addEventListener("click", stopSpeech);
 $("clearBtn").addEventListener("click", clearChat);
+
 </script>
 </body>
 </html>
