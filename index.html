@@ -74,13 +74,15 @@ hr{border:0;border-top:1px solid #294766;margin:14px 0}
 
 <section class="panel">
 <h3>Video Preview / Clip Selection</h3>
-<p class="muted">Video ka start aur end select karke preview dekhein. Is version mein trimmed video file export nahi hoti.</p>
+<p class="muted">Video ka start/end select karein aur Export dabayein. Browser jis format ko support karega us mein file download hogi.</p>
 <input id="videoInput" type="file" accept="video/*">
 <div id="videoControls" class="hidden">
 <video id="video" controls playsinline></video>
 <label>Start time (seconds)<input id="clipStart" type="number" min="0" step="0.1" value="0"></label>
 <label>End time (seconds)<input id="clipEnd" type="number" min="0" step="0.1" value="0"></label>
 <div class="row"><button id="previewClipBtn">Preview selected clip</button><button id="stopClipBtn" class="secondary">Stop preview</button></div>
+<div class="row"><button id="exportClipBtn">Export & Download</button><button id="stopExportBtn" class="secondary" disabled>Stop export</button></div>
+<p id="exportStatus" class="muted" aria-live="polite">Export ke waqt video real-time mein chalegi. MP4 support na hua to WebM download hogi.</p>
 </div>
 </section>
 </section>
@@ -95,7 +97,7 @@ const SITE_URL = "https://badnamff0077-cyber.github.io/alex-ai/index.html";
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
 let currentUser = null, recognition = null, handsFree = false, manuallyStopped = false;
-let photoImage = null, photoRotation = 0, videoObjectUrl = null, clipTimer = null;
+let photoImage = null, photoRotation = 0, videoObjectUrl = null, clipTimer = null, exportRecorder = null, exportChunks = [], exporting = false;
 
 function status(message){$("status").textContent = message || "";}
 function addMessage(role, content){
@@ -216,6 +218,43 @@ $("previewClipBtn").onclick=()=>{
  video.play().then(()=>{clipTimer=setInterval(()=>{if(video.currentTime>=end){video.pause();clearInterval(clipTimer);}},100);}).catch(()=>status("Video playback start nahi hui."));
 };
 $("stopClipBtn").onclick=()=>{clearInterval(clipTimer);$("video").pause();};
+
+function setExportStatus(message){$("exportStatus").textContent=message;}
+function finishExport(){
+ exporting=false; $("exportClipBtn").disabled=false; $("stopExportBtn").disabled=true;
+}
+$("exportClipBtn").onclick=async()=>{
+ const video=$("video"),start=Math.max(0,Number($("clipStart").value)||0),end=Number($("clipEnd").value);
+ if(!video.src||!Number.isFinite(end)||end<=start||end>video.duration){setExportStatus("Start aur end time check karein.");return;}
+ if(!window.MediaRecorder||!video.captureStream){setExportStatus("Is browser mein video export support nahi hai. Chrome update karke dobara try karein.");return;}
+ const types=["video/mp4;codecs=avc1.42E01E","video/mp4","video/webm;codecs=vp9,opus","video/webm;codecs=vp8,opus","video/webm"];
+ const mimeType=types.find(t=>MediaRecorder.isTypeSupported(t));
+ if(!mimeType){setExportStatus("Browser supported export format nahi de raha.");return;}
+ clearInterval(clipTimer); video.pause();
+ try{
+  video.currentTime=start;
+  await new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error("Video seek timeout")),10000);video.addEventListener("seeked",()=>{clearTimeout(timer);resolve();},{once:true});});
+  const stream=video.captureStream(); exportChunks=[];
+  exportRecorder=new MediaRecorder(stream,{mimeType});
+  exportRecorder.ondataavailable=e=>{if(e.data&&e.data.size)exportChunks.push(e.data);};
+  exportRecorder.onerror=()=>{setExportStatus("Export mein error aa gaya. Dobara koshish karein.");finishExport();};
+  exportRecorder.onstop=()=>{
+   const blob=new Blob(exportChunks,{type:mimeType});
+   const ext=mimeType.includes("mp4")?"mp4":"webm";
+   const url=URL.createObjectURL(blob),a=document.createElement("a");
+   a.href=url;a.download=`alex-edited-clip.${ext}`;document.body.appendChild(a);a.click();a.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),60000);
+   setExportStatus(`Export complete! ${ext.toUpperCase()} file download ho rahi hai.`);finishExport();
+  };
+  exporting=true;$("exportClipBtn").disabled=true;$("stopExportBtn").disabled=false;
+  exportRecorder.start(1000); await video.play();
+  setExportStatus("Export ho raha hai... video ko chalne dein.");
+  const check=()=>{if(exporting&&video.currentTime>=end){video.pause();if(exportRecorder&&exportRecorder.state!=="inactive")exportRecorder.stop();}};
+  video.addEventListener("timeupdate",check);
+  exportRecorder.addEventListener("stop",()=>video.removeEventListener("timeupdate",check),{once:true});
+ }catch(err){if(exportRecorder&&exportRecorder.state!=="inactive")exportRecorder.stop();finishExport();setExportStatus("Export start nahi hua: "+err.message);}
+};
+$("stopExportBtn").onclick=()=>{if(exportRecorder&&exportRecorder.state!=="inactive")exportRecorder.stop();$("video").pause();};
 window.addEventListener("beforeunload",()=>{clearInterval(clipTimer);if(videoObjectUrl)URL.revokeObjectURL(videoObjectUrl);});
 (async()=>{
  const {data:{session}}=await supabase.auth.getSession();showApp(session?.user||null);
